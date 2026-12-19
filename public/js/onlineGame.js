@@ -1,6 +1,7 @@
 /**
- * Online multiplayer room controller using Socket.IO.
- * Keeps playerToken in sessionStorage so opening 2 tabs lets you test both seats cleanly!
+ * Online multiplayer room controller.
+ * Automatically uses native WebSockets (Cloudflare Workers + Durable Objects) in production,
+ * or Socket.IO when running locally on the Node.js Express server.
  */
 
 import { PHASES } from '../shared/engine.js';
@@ -40,7 +41,15 @@ function storeSession(token, roomCode) {
 
 export class OnlineGameController {
   constructor() {
-    this.socket = null;
+    this.transport = null; // 'ws' | 'socketio'
+    this.socket = null; // Socket.IO instance
+    this.ws = null; // Native WebSocket instance
+    this.wsRoomCode = null;
+    this.wsPending = new Map();
+    this.wsReqSeq = 0;
+    this.reconnectTimer = null;
+    this.manualLeave = false;
+
     this.room = null;
     this.active = false;
     this.revealTurnPlayed = null;
@@ -49,7 +58,23 @@ export class OnlineGameController {
     this.scriptLoaded = false;
   }
 
-  async ensureSocket() {
+  async detectTransport() {
+    if (this.transport) return this.transport;
+    try {
+      const res = await fetch('/api/health', { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        this.transport = data.transport === 'ws' ? 'ws' : 'socketio';
+        return this.transport;
+      }
+    } catch {
+      // Fall back to socket.io
+    }
+    this.transport = 'socketio';
+    return this.transport;
+  }
+
+  async ensureSocketIO() {
     if (this.socket) return this.socket;
 
     if (!window.io && !this.scriptLoaded) {
@@ -70,7 +95,6 @@ export class OnlineGameController {
 
     socket.on('connect', () => {
       $('connStatusText').textContent = 'Connected to multiplayer server.';
-      // Seamless auto-reconnect if we already have an active room in this tab
       if (this.active && this.room?.code) {
         const me = this.room.players.find((p) => p.id === this.room.youId);
         socket.emit('room:join', {
@@ -83,29 +107,22 @@ export class OnlineGameController {
     });
 
     socket.on('disconnect', () => {
-      if (this.active) {
-        showToast('Connection lost — reconnecting...', 'error');
-      }
+      if (this.active) showToast('Connection lost — reconnecting...', 'error');
     });
 
     socket.on('room:state', (snapshot) => {
-      if (snapshot.systemNotice) {
-        showToast(snapshot.systemNotice);
-      }
+      if (snapshot.systemNotice) showToast(snapshot.systemNotice);
       this.handleRoomSnapshot(snapshot);
     });
 
     socket.on('room:chat', (msg) => {
       appendChatMessage($('lobbyChatFeed'), msg);
       appendChatMessage($('arenaChatFeed'), msg);
-      if (msg.senderId !== this.room?.youId) {
-        sound.click();
-      }
+      if (msg.senderId !== this.room?.youId) sound.click();
     });
 
     socket.on('room:emoji', (payload) => {
-      const fromRight = payload.senderId !== this.room?.youId;
-      floatEmoji($('fxLayer'), payload.emoji, fromRight);
+      floatEmoji($('fxLayer'), payload.emoji, payload.senderId !== this.room?.youId);
     });
 
     socket.on('room:error', (payload) => {
@@ -115,7 +132,116 @@ export class OnlineGameController {
     return socket;
   }
 
+  closeNativeWs() {
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    for (const pending of this.wsPending.values()) {
+      clearTimeout(pending.timeout);
+      pending.resolve({ ok: false, error: 'Connection closed.' });
+    }
+    this.wsPending.clear();
+    if (this.ws) {
+      try { this.ws.close(1000, 'Switching room'); } catch { /* ignore */ }
+      this.ws = null;
+    }
+  }
+
+  connectNativeWs(code, isReconnect = false) {
+    this.closeNativeWs();
+    this.wsRoomCode = code;
+    this.manualLeave = false;
+
+    return new Promise((resolve, reject) => {
+      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const wsUrl = `${proto}//${window.location.host}/api/ws/${encodeURIComponent(code)}`;
+      const ws = new WebSocket(wsUrl);
+      this.ws = ws;
+      let opened = false;
+
+      ws.addEventListener('open', () => {
+        opened = true;
+        $('connStatusText').textContent = 'Connected to Cloudflare room server.';
+        if (isReconnect && this.active && this.room?.code === code) {
+          const me = this.room.players.find((p) => p.id === this.room.youId);
+          this.sendWs('room:join', {
+            code,
+            name: me?.name,
+            color: me?.color,
+            token: getStoredToken(),
+          });
+        }
+        resolve(ws);
+      });
+
+      ws.addEventListener('message', (event) => {
+        let msg;
+        try {
+          msg = JSON.parse(event.data);
+        } catch {
+          return;
+        }
+        if (msg.type === 'ack' && msg.reqId && this.wsPending.has(msg.reqId)) {
+          const entry = this.wsPending.get(msg.reqId);
+          this.wsPending.delete(msg.reqId);
+          clearTimeout(entry.timeout);
+          entry.resolve(msg);
+          return;
+        }
+        if (msg.type === 'room:state') {
+          if (msg.systemNotice) showToast(msg.systemNotice);
+          this.handleRoomSnapshot(msg);
+          return;
+        }
+        if (msg.type === 'room:chat') {
+          appendChatMessage($('lobbyChatFeed'), msg);
+          appendChatMessage($('arenaChatFeed'), msg);
+          if (msg.senderId !== this.room?.youId) sound.click();
+          return;
+        }
+        if (msg.type === 'room:emoji') {
+          floatEmoji($('fxLayer'), msg.emoji, msg.senderId !== this.room?.youId);
+        }
+      });
+
+      ws.addEventListener('error', () => {
+        if (!opened) reject(new Error('Could not connect to room server.'));
+      });
+
+      ws.addEventListener('close', () => {
+        if (this.ws !== ws) return;
+        this.ws = null;
+        if (this.active && !this.manualLeave && this.wsRoomCode) {
+          showToast('Connection lost — reconnecting...', 'error');
+          this.reconnectTimer = setTimeout(() => {
+            this.connectNativeWs(this.wsRoomCode, true).catch(() => {});
+          }, 1200);
+        }
+      });
+    });
+  }
+
+  sendWs(type, payload = {}) {
+    return new Promise((resolve) => {
+      if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
+        return resolve({ ok: false, error: 'Not connected to room.' });
+      }
+      this.wsReqSeq += 1;
+      const reqId = `r${this.wsReqSeq}`;
+      const timeout = setTimeout(() => {
+        this.wsPending.delete(reqId);
+        resolve({ ok: false, error: 'Request timed out.' });
+      }, 8000);
+      this.wsPending.set(reqId, { resolve, timeout });
+      this.ws.send(JSON.stringify({ type, reqId, payload }));
+    });
+  }
+
   emitAck(event, payload) {
+    if (this.transport === 'ws') {
+      return this.sendWs(event, payload);
+    }
     return new Promise((resolve) => {
       if (!this.socket) return resolve({ ok: false, error: 'Not connected.' });
       this.socket.emit(event, payload, (res) => {
@@ -126,7 +252,15 @@ export class OnlineGameController {
 
   async createRoom({ name, color, settings }) {
     try {
-      await this.ensureSocket();
+      const transport = await this.detectTransport();
+      if (transport === 'ws') {
+        const resCode = await fetch('/api/rooms', { method: 'POST' });
+        if (!resCode.ok) throw new Error('Could not allocate room code.');
+        const { code } = await resCode.json();
+        await this.connectNativeWs(code);
+      } else {
+        await this.ensureSocketIO();
+      }
     } catch (err) {
       return showToast(err.message, 'error');
     }
@@ -160,7 +294,12 @@ export class OnlineGameController {
     }
 
     try {
-      await this.ensureSocket();
+      const transport = await this.detectTransport();
+      if (transport === 'ws') {
+        await this.connectNativeWs(cleanCode);
+      } else {
+        await this.ensureSocketIO();
+      }
     } catch (err) {
       return showToast(err.message, 'error');
     }
@@ -173,6 +312,10 @@ export class OnlineGameController {
     });
 
     if (!res.ok) {
+      if (this.transport === 'ws') {
+        this.manualLeave = true;
+        this.closeNativeWs();
+      }
       showToast(res.error || 'Could not join room.', 'error');
       return;
     }
@@ -282,7 +425,6 @@ export class OnlineGameController {
     const me = snapshot.players.find((p) => p.id === snapshot.youId);
     const isHost = Boolean(me?.isHost);
 
-    // Seat cards
     for (let i = 0; i < 2; i += 1) {
       const seat = $(`seat${i}`);
       const player = snapshot.players[i];
@@ -338,7 +480,6 @@ export class OnlineGameController {
       seat.append(avatar, meta);
     }
 
-    // Rule selectors (only editable by host)
     $('lobbyWicketsSelect').value = String(snapshot.settings.wickets);
     $('lobbyOversSelect').value = String(snapshot.settings.overs);
     $('lobbyTimerSelect').value = String(snapshot.settings.turnTimerSec);
@@ -346,7 +487,6 @@ export class OnlineGameController {
     $('lobbyOversSelect').disabled = !isHost;
     $('lobbyTimerSelect').disabled = !isHost;
 
-    // Ready & Start controls
     $('lobbyReadyBtn').textContent = me?.ready ? 'Cancel Ready' : "I'm Ready";
     const full = snapshot.players.length === 2;
     const startBtn = $('lobbyStartBtn');
@@ -448,14 +588,25 @@ export class OnlineGameController {
   }
 
   sendEmoji(emoji) {
+    if (this.transport === 'ws') {
+      if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+        this.ws.send(JSON.stringify({ type: 'room:emoji', payload: { emoji } }));
+      }
+      return;
+    }
     if (!this.socket) return;
     this.socket.emit('room:emoji', { emoji });
   }
 
   async leave() {
     this.stopTimerLoop();
-    if (this.socket && this.active) {
+    this.manualLeave = true;
+    if (this.active) {
       await this.emitAck('room:leave');
+    }
+    if (this.transport === 'ws') {
+      this.closeNativeWs();
+      this.wsRoomCode = null;
     }
     this.active = false;
     this.room = null;

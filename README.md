@@ -36,6 +36,17 @@ To test multiplayer on one computer, open **two separate browser tabs** to `http
 - **Same Wi-Fi / LAN**: Share the `http://<your-local-ip>:3000` URL printed in the terminal when the server starts.
 - **Over the Internet**: Deploy this folder to any Node.js host (Render, Railway, Fly.io, etc. — it listens on `process.env.PORT` and exposes `/api/health`) or share a temporary HTTPS tunnel (for example, `cloudflared tunnel --url http://localhost:3000`).
 
+## Deploy on Cloudflare (Workers + Durable Objects)
+
+This repo includes `wrangler.toml`, `worker/index.js`, and `worker/roomDO.js` for global real-time multiplayer rooms using **Cloudflare Workers Static Assets + SQLite-backed Durable Objects + WebSocket Hibernation** (works on the Cloudflare Free plan!).
+
+```powershell
+npx wrangler login
+npx wrangler deploy
+```
+
+Wrangler prints your live `https://handcricket-online.<subdomain>.workers.dev` URL. The frontend automatically switches to native WebSockets on Cloudflare and keeps using Socket.IO locally.
+
 ## Run Tests
 
 ```bash
