@@ -1,0 +1,297 @@
+/* Hand Cricket Online — Design Tokens & Base Styles */
+
+:root {
+  --bg-deep: #050e0a;
+  --bg-turf: #0a1f16;
+  --bg-turf-mid: #0e2d1f;
+  --surface: rgba(11, 29, 22, 0.78);
+  --surface-strong: rgba(9, 22, 17, 0.92);
+  --surface-soft: rgba(255, 255, 255, 0.05);
+  --border: rgba(148, 226, 178, 0.16);
+  --border-strong: rgba(148, 226, 178, 0.34);
+
+  --text: #f3faf5;
+  --text-muted: #9eb9a8;
+  --text-dim: #6f8c7a;
+
+  --accent: #22c55e;
+  --accent-bright: #4ade80;
+  --accent-dark: #15803d;
+  --gold: #fbbf24;
+  --gold-soft: rgba(251, 191, 36, 0.16);
+  --sky: #38bdf8;
+  --sky-soft: rgba(56, 189, 248, 0.16);
+  --danger: #f43f5e;
+  --danger-soft: rgba(244, 63, 94, 0.18);
+
+  --font-display: 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --shadow-lg: 0 22px 55px rgba(0, 0, 0, 0.45);
+  --shadow-glow: 0 0 36px rgba(34, 197, 94, 0.22);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: var(--bg-deep);
+  color: var(--text);
+  font-family: var(--font-display);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(ellipse 80% 55% at 50% -10%, rgba(52, 211, 153, 0.22), transparent 65%),
+    radial-gradient(ellipse 50% 45% at 10% 15%, rgba(251, 191, 36, 0.08), transparent 60%),
+    radial-gradient(ellipse 50% 45% at 90% 15%, rgba(56, 189, 248, 0.08), transparent 60%),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.012) 0px,
+      rgba(255, 255, 255, 0.012) 48px,
+      transparent 48px,
+      transparent 96px
+    ),
+    linear-gradient(180deg, var(--bg-turf-mid) 0%, var(--bg-turf) 45%, var(--bg-deep) 100%);
+}
+
+/* Subtle pitch line decoration */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 54%, transparent 0 210px, rgba(255, 255, 255, 0.03) 211px 212px, transparent 213px),
+    radial-gradient(circle at 50% 54%, transparent 0 360px, rgba(255, 255, 255, 0.02) 361px 362px, transparent 363px);
+  z-index: 0;
+}
+
+button,
+input,
+select {
+  font-family: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  border: none;
+  background: none;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Shared button styles */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 20px;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  font-size: 0.96rem;
+  letter-spacing: 0.01em;
+  transition: transform 0.14s ease, background-color 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.985);
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, #22c55e, #16a34a);
+  color: #04150a;
+  box-shadow: 0 8px 24px rgba(34, 197, 94, 0.28);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, #4ade80, #22c55e);
+  box-shadow: 0 10px 28px rgba(74, 222, 128, 0.36);
+}
+
+.btn-gold {
+  background: linear-gradient(135deg, #fcd34d, #f59e0b);
+  color: #1d1202;
+  box-shadow: 0 8px 24px rgba(245, 158, 11, 0.26);
+}
+
+.btn-gold:hover:not(:disabled) {
+  background: linear-gradient(135deg, #fde68a, #fbbf24);
+}
+
+.btn-sky {
+  background: linear-gradient(135deg, #38bdf8, #0284c7);
+  color: #04141d;
+  box-shadow: 0 8px 24px rgba(56, 189, 248, 0.24);
+}
+
+.btn-sky:hover:not(:disabled) {
+  background: linear-gradient(135deg, #7dd3fc, #38bdf8);
+}
+
+.btn-secondary {
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: var(--border-strong);
+}
+
+.btn-ghost {
+  color: var(--text-muted);
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 0.88rem;
+}
+
+.btn-ghost:hover:not(:disabled) {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.btn-danger {
+  background: var(--danger-soft);
+  border: 1px solid rgba(244, 63, 94, 0.35);
+  color: #fecdd3;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: rgba(244, 63, 94, 0.28);
+}
+
+.btn-sm {
+  padding: 8px 14px;
+  font-size: 0.85rem;
+}
+
+.btn-lg {
+  padding: 14px 24px;
+  font-size: 1.02rem;
+}
+
+.btn-block {
+  width: 100%;
+}
+
+/* Inputs & Selects */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.input,
+.select {
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: rgba(3, 12, 8, 0.72);
+  color: var(--text);
+  font-size: 0.96rem;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.input:focus,
+.select:focus {
+  border-color: var(--accent-bright);
+  box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.16);
+}
+
+.code-input {
+  font-family: var(--font-mono);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+/* Toast notifications */
+.toast-container {
+  position: fixed;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.toast {
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: rgba(6, 20, 14, 0.94);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-lg);
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--text);
+  backdrop-filter: blur(12px);
+  animation: toastIn 0.22s ease forwards;
+}
+
+.toast.error {
+  border-color: rgba(244, 63, 94, 0.55);
+  color: #fecdd3;
+}
+
+.toast.success {
+  border-color: rgba(74, 222, 128, 0.55);
+  color: #bbf7d0;
+}
+
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}

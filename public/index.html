@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hand Cricket Online — Play vs Computer & Friends</title>
+  <meta name="description" content="Play classic Hand Cricket online against smart Computer AI or invite friends into a private real-time room." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Space+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/base.css" />
+  <link rel="stylesheet" href="/css/layout.css" />
+  <link rel="stylesheet" href="/css/arena.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">HC</div>
+        <span>Hand Cricket</span>
+        <span class="brand-sub">Online</span>
+      </div>
+      <div class="topbar-actions">
+        <button id="headerRoomChip" class="room-chip hidden" type="button" title="Copy room code">
+          <span>ROOM</span>
+          <span id="headerRoomCode" class="mono">------</span>
+        </button>
+        <button id="soundToggleBtn" class="btn btn-ghost" type="button" aria-label="Toggle sound">
+          Sound: ON
+        </button>
+        <button id="leaveBtn" class="btn btn-ghost hidden" type="button">
+          Exit
+        </button>
+      </div>
+    </header>
+
+    <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+    <main class="main-content">
+      <!-- 1. LANDING VIEW -->
+      <section id="landingView" class="view">
+        <div class="landing-grid">
+          <div class="hero-copy">
+            <div class="hero-badge">Classic Street Cricket · Reimagined</div>
+            <h1 class="hero-title">Throw fast. <span>Chase big.</span> Beat your friends.</h1>
+            <p class="hero-desc">
+              Real-time blind throws, Odd/Even toss, boundaries, wickets, and Super Overs.
+              Practice against adaptive AI or share a 6-letter room code to play live with friends.
+            </p>
+            <div class="hero-preview">
+              <div id="heroHandLeft" class="hero-hand"></div>
+              <div class="hero-vs">VS</div>
+              <div id="heroHandRight" class="hero-hand right"></div>
+              <div class="hero-caption">
+                <strong>Same number = OUT!</strong>
+                Pick 1 to 6 · Thumb stands for 6
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="mode-tabs" role="tablist">
+              <button id="tabAiBtn" class="mode-tab active" type="button" role="tab" aria-selected="true">
+                vs Computer
+              </button>
+              <button id="tabFriendsBtn" class="mode-tab" type="button" role="tab" aria-selected="false">
+                With Friends
+              </button>
+            </div>
+
+            <!-- Shared profile section -->
+            <div class="form-stack" style="margin-bottom: 14px;">
+              <div class="field">
+                <label for="playerNameInput">Your Name</label>
+                <input id="playerNameInput" class="input" type="text" maxlength="18" placeholder="e.g. Virat, Priya, Alex" autocomplete="nickname" />
+              </div>
+              <div class="field">
+                <label>Jersey Accent</label>
+                <div id="colorSwatches" class="color-swatches"></div>
+              </div>
+            </div>
+
+            <!-- AI Setup Form -->
+            <div id="aiSetupPane" class="form-stack">
+              <div class="field">
+                <label>AI Difficulty</label>
+                <div id="difficultyGroup" class="segmented">
+                  <button type="button" class="seg-btn" data-difficulty="easy">Rookie</button>
+                  <button type="button" class="seg-btn active" data-difficulty="medium">Club Pro</button>
+                  <button type="button" class="seg-btn" data-difficulty="hard">Mind Reader</button>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="field">
+                  <label for="aiWicketsSelect">Wickets</label>
+                  <select id="aiWicketsSelect" class="select">
+                    <option value="1">1 Wicket (Classic)</option>
+                    <option value="2">2 Wickets</option>
+                    <option value="3" selected>3 Wickets</option>
+                    <option value="5">5 Wickets</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="aiOversSelect">Overs</label>
+                  <select id="aiOversSelect" class="select">
+                    <option value="1">1 Over (6 balls)</option>
+                    <option value="2" selected>2 Overs (12 balls)</option>
+                    <option value="5">5 Overs (30 balls)</option>
+                    <option value="0">Unlimited (All-out)</option>
+                  </select>
+                </div>
+              </div>
+              <button id="startAiBtn" class="btn btn-primary btn-lg btn-block" type="button">
+                Play vs Computer
+              </button>
+            </div>
+
+            <!-- Friends Room Pane -->
+            <div id="friendsSetupPane" class="form-stack hidden">
+              <div class="form-row">
+                <div class="field">
+                  <label for="roomWicketsSelect">Wickets</label>
+                  <select id="roomWicketsSelect" class="select">
+                    <option value="1">1 Wicket (Classic)</option>
+                    <option value="2">2 Wickets</option>
+                    <option value="3" selected>3 Wickets</option>
+                    <option value="5">5 Wickets</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="roomOversSelect">Overs</label>
+                  <select id="roomOversSelect" class="select">
+                    <option value="1">1 Over (6 balls)</option>
+                    <option value="2" selected>2 Overs (12 balls)</option>
+                    <option value="5">5 Overs (30 balls)</option>
+                    <option value="0">Unlimited (All-out)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field">
+                <label for="roomTimerSelect">Turn Timer</label>
+                <select id="roomTimerSelect" class="select">
+                  <option value="10">10 seconds (Blitz)</option>
+                  <option value="15" selected>15 seconds (Standard)</option>
+                  <option value="20">20 seconds (Relaxed)</option>
+                  <option value="0">Unlimited</option>
+                </select>
+              </div>
+              <button id="createRoomBtn" class="btn btn-primary btn-lg btn-block" type="button">
+                Create Private Room
+              </button>
+
+              <div class="divider-label">or join a friend</div>
+
+              <div class="field">
+                <label for="joinCodeInput">Room Code</label>
+                <input id="joinCodeInput" class="input code-input" type="text" maxlength="6" placeholder="ABC234" autocomplete="off" />
+              </div>
+              <button id="joinRoomBtn" class="btn btn-gold btn-lg btn-block" type="button">
+                Join Room
+              </button>
+              <p id="connStatusText" class="rules-note" style="margin: 0; text-align: center;"></p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. ROOM LOBBY VIEW -->
+      <section id="lobbyView" class="view hidden">
+        <div class="lobby-wrap">
+          <div class="panel">
+            <div class="lobby-header">
+              <div class="code-banner">
+                <small>Share this room code with your friend</small>
+                <div id="lobbyRoomCode" class="code-value">------</div>
+              </div>
+              <div class="share-actions">
+                <button id="copyCodeBtn" class="btn btn-secondary btn-sm" type="button">Copy Code</button>
+                <button id="copyInviteBtn" class="btn btn-gold btn-sm" type="button">Copy Invite Link</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="seats-grid">
+            <div id="seat0" class="seat-card"></div>
+            <div class="vs-pill">VS</div>
+            <div id="seat1" class="seat-card empty">Waiting for friend to join...</div>
+          </div>
+
+          <div class="panel">
+            <div class="rules-bar">
+              <div class="field">
+                <label for="lobbyWicketsSelect">Wickets</label>
+                <select id="lobbyWicketsSelect" class="select">
+                  <option value="1">1 Wicket</option>
+                  <option value="2">2 Wickets</option>
+                  <option value="3">3 Wickets</option>
+                  <option value="5">5 Wickets</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="lobbyOversSelect">Overs</label>
+                <select id="lobbyOversSelect" class="select">
+                  <option value="1">1 Over (6 balls)</option>
+                  <option value="2">2 Overs (12 balls)</option>
+                  <option value="5">5 Overs (30 balls)</option>
+                  <option value="0">Unlimited</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="lobbyTimerSelect">Turn Timer</label>
+                <select id="lobbyTimerSelect" class="select">
+                  <option value="10">10s Blitz</option>
+                  <option value="15">15s Standard</option>
+                  <option value="20">20s Relaxed</option>
+                  <option value="0">Unlimited</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="lobby-footer" style="margin-top: 16px;">
+              <span id="lobbyStatusText" class="rules-note">Waiting for opponent...</span>
+              <div style="display: flex; gap: 10px;">
+                <button id="lobbyReadyBtn" class="btn btn-secondary" type="button">I'm Ready</button>
+                <button id="lobbyStartBtn" class="btn btn-primary" type="button" disabled>Start Match</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="lobbyChatWrap" class="panel" style="padding: 14px 16px;">
+            <div class="chat-strip">
+              <div id="lobbyChatFeed" class="chat-feed"></div>
+              <form id="lobbyChatForm" class="chat-form">
+                <input id="lobbyChatInput" class="input" type="text" maxlength="90" placeholder="Say hi while waiting..." />
+                <button class="btn btn-secondary btn-sm" type="submit">Send</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. MATCH ARENA VIEW -->
+      <section id="arenaView" class="view arena-view hidden">
+        <!-- Scoreboard -->
+        <div class="scoreboard">
+          <div id="scoreLeftSide" class="score-side">
+            <div id="scoreLeftAvatar" class="score-avatar">Y</div>
+            <div class="score-info">
+              <div class="score-name-row">
+                <span id="scoreLeftName" class="score-name">You</span>
+                <span id="scoreLeftRole" class="role-pill hidden">BAT</span>
+              </div>
+              <div>
+                <span id="scoreLeftDigits" class="score-digits">0/0</span>
+                <span id="scoreLeftOvers" class="score-overs mono">0.0 ov</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="score-center">
+            <span id="inningBadge" class="inning-badge">TOSS</span>
+            <span id="targetLine" class="target-line">Odd or Even</span>
+          </div>
+
+          <div id="scoreRightSide" class="score-side right">
+            <div id="scoreRightAvatar" class="score-avatar">C</div>
+            <div class="score-info">
+              <div class="score-name-row">
+                <span id="scoreRightName" class="score-name">Computer</span>
+                <span id="scoreRightRole" class="role-pill hidden">BOWL</span>
+              </div>
+              <div>
+                <span id="scoreRightDigits" class="score-digits">0/0</span>
+                <span id="scoreRightOvers" class="score-overs mono">0.0 ov</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pitch Stage -->
+        <div id="pitchStage" class="pitch-stage">
+          <div id="fxLayer" class="fx-layer"></div>
+
+          <div class="stage-status">
+            <div id="stageStatusPill" class="status-pill">Ready for the toss</div>
+            <div id="timerPill" class="timer-pill hidden">15s</div>
+          </div>
+
+          <div class="hands-arena">
+            <div class="hand-slot">
+              <div id="leftHandLabel" class="hand-label">YOU</div>
+              <div id="leftHandStage" class="hand-stage">
+                <div id="leftHandArt"></div>
+                <span id="leftThrowBadge" class="throw-badge hidden"></span>
+              </div>
+            </div>
+
+            <div class="callout-center">
+              <div id="calloutMain" class="callout-main">TOSS</div>
+              <div id="calloutSub" class="callout-sub">Hand Cricket</div>
+            </div>
+
+            <div class="hand-slot">
+              <div id="rightHandLabel" class="hand-label">OPPONENT</div>
+              <div id="rightHandStage" class="hand-stage">
+                <div id="rightHandArt"></div>
+                <span id="rightThrowBadge" class="throw-badge left-side hidden"></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Contextual Toss Controls -->
+          <div id="tossControls" class="toss-controls hidden">
+            <div id="tossPrompt" class="rules-note" style="font-weight: 600; color: var(--text);"></div>
+            <div id="tossCallBtns" class="toss-btn-row hidden">
+              <button id="callOddBtn" class="btn btn-gold btn-lg" type="button">Call ODD</button>
+              <button id="callEvenBtn" class="btn btn-sky btn-lg" type="button">Call EVEN</button>
+            </div>
+            <div id="tossDecisionBtns" class="toss-btn-row hidden">
+              <button id="chooseBatBtn" class="btn btn-primary btn-lg" type="button">BAT First</button>
+              <button id="chooseBowlBtn" class="btn btn-sky btn-lg" type="button">BOWL First</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Recent Ball-by-Ball Strip -->
+        <div class="ball-strip">
+          <span id="ballStripLabel" class="ball-strip-label">This Innings</span>
+          <div id="ballPills" class="ball-pills">
+            <span class="rules-note">Waiting for first ball...</span>
+          </div>
+        </div>
+
+        <!-- 1–6 Hand Throw Keypad -->
+        <div class="throw-dock">
+          <div class="dock-hint">
+            <span id="dockHintText">Choose your throw (1–6)</span>
+            <span class="mono" style="font-size: 0.72rem; color: var(--text-dim);">Keys: 1–6</span>
+          </div>
+          <div id="keypad" class="keypad"></div>
+        </div>
+
+        <!-- Multiplayer Social Bar -->
+        <div id="arenaSocialWrap" class="hidden" style="display: flex; flex-direction: column; gap: 8px;">
+          <div class="social-bar">
+            <div id="emojiRow" class="emoji-row"></div>
+            <div id="quickRow" class="quick-row"></div>
+          </div>
+          <div class="chat-strip">
+            <div id="arenaChatFeed" class="chat-feed"></div>
+            <form id="arenaChatForm" class="chat-form">
+              <input id="arenaChatInput" class="input" type="text" maxlength="90" placeholder="Send a quick message to your friend..." />
+              <button class="btn btn-secondary btn-sm" type="submit">Send</button>
+            </form>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Match Complete Modal -->
+  <div id="resultModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+    <div class="modal-card">
+      <div id="resultKicker" class="result-kicker">Match Over</div>
+      <h2 id="resultTitle" class="result-title">Victory!</h2>
+      <p id="resultDetail" class="result-detail">won by 3 wickets</p>
+      <div id="resultSummaryGrid" class="result-summary-grid"></div>
+      <div class="modal-actions">
+        <button id="superOverBtn" class="btn btn-gold btn-lg btn-block hidden" type="button">
+          Play Super Over (1 over · 1 wkt)
+        </button>
+        <button id="rematchBtn" class="btn btn-primary btn-lg btn-block" type="button">
+          Rematch
+        </button>
+        <button id="backToLobbyBtn" class="btn btn-secondary btn-block hidden" type="button">
+          Back to Room Lobby
+        </button>
+        <button id="backHomeBtn" class="btn btn-ghost btn-block" type="button">
+          Back to Home
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "name": "handcricket-online",
+  "version": "1.0.0",
+  "description": "Online Hand Cricket game — play vs Computer AI or with friends in real-time rooms",
+  "type": "module",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "socket.io": "^4.8.1"
+  }
+}
